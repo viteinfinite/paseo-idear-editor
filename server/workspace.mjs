@@ -9,6 +9,11 @@ const ignored = new Set(["node_modules"])
 const pendingWrites = new Map()
 const decode = new TextDecoder("utf-8", {fatal: true, ignoreBOM: true})
 
+/** A write lost a race with another program; callers may re-read and retry. */
+function conflict() {
+  return Object.assign(new Error("Document changed on disk; reload before saving"), {code: "IDEAR_CONFLICT"})
+}
+
 async function serialized(file, operation) {
   const prior = pendingWrites.get(file) ?? Promise.resolve()
   const run = prior.then(operation)
@@ -105,10 +110,10 @@ export function createWorkspace(root) {
     const {file, parent, directory} = await location(relative)
     return serialized(file, async () => {
       const current = await readFile(file, maxDocumentBytes)
-      if (current.version !== expectedVersion) throw new Error("Document changed on disk; reload before saving")
+      if (current.version !== expectedVersion) throw conflict()
       await writeTemporary(parent, source, current.mode, async temp => {
         await safeDirectory(await canonicalRoot, directory)
-        if ((await readFile(file, maxDocumentBytes)).version !== expectedVersion) throw new Error("Document changed on disk; reload before saving")
+        if ((await readFile(file, maxDocumentBytes)).version !== expectedVersion) throw conflict()
         await rename(temp, file)
       })
       return {source, version: version(source)}

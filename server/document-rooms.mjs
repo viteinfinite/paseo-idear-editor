@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import { resolve } from "node:path"
 import * as Y from "yjs"
 import { createWorkspace } from "./workspace.mjs"
+import { applyTextEdits, textEdits } from "./text-edits.mjs"
 
 // Leave room for base64 and the RPC envelope inside Paseo's frame budget.
 const maxUpdateBytes = 2 * 1024 * 1024
@@ -33,17 +34,41 @@ export function createDocumentRooms() {
   const pending = new Map()
 
   async function exchange(key, workspace, request) {
+    // Another program may write between our read and our save. Re-read and merge again.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await attemptExchange(key, workspace, request)
+      } catch (error) {
+        if (error?.code !== "IDEAR_CONFLICT" || attempt >= 3) throw error
+      }
+    }
+  }
+
+  async function attemptExchange(key, workspace, request) {
     const file = await workspace.readDocument(request.path)
     let room = rooms.get(key)
-    if (!room || room.version !== file.version) {
-      room?.doc.destroy()
+    if (!room) {
       room = openRoom(file)
       rooms.set(key, room)
+    } else if (room.version !== file.version) {
+      // Another program (an agent, Git, another editor) wrote the file. The room's
+      // text is the last version we read or wrote, so merge the difference as a
+      // peer edit: open editors receive it and keep their unsaved typing.
+      const text = room.doc.getText("markdown")
+      applyTextEdits(text, textEdits(text.toString(), file.source), "disk")
+      room.version = file.version
     }
     room.lastUsed = Date.now()
     if ((request.update || request.vector || request.generation !== undefined) &&
         request.generation !== room.generation) {
-      throw new Error("The shared document changed on disk or was reopened. Reopen it to get the current version.")
+      // This room replaced the one the editor joined (plugin reload, daemon restart,
+      // idle eviction). Its Yjs updates cannot apply here, so send the full state;
+      // the editor sees the new generation and rebases its draft onto it.
+      return {
+        generation: room.generation,
+        vector: encode(Y.encodeStateVector(room.doc)),
+        update: encode(Y.encodeStateAsUpdate(room.doc)),
+      }
     }
 
     const vector = request.vector === undefined ? undefined : decode(request.vector, "state vector")

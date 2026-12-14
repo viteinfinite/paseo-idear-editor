@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState, type ComponentType, type RefAttributes} from "react"
-import {Platform, Text, View} from "react-native"
+import {Linking, Platform, Text, View} from "react-native"
+import * as paseoClient from "@getpaseo/plugin/client"
 import {useAgents, useRpc, useWorkspace, useWorkspaceLayout, type PluginFilePanelProps, type PluginWorkspacePanelProps} from "@getpaseo/plugin/client"
 import * as paseoUi from "@getpaseo/plugin/client/ui"
 import {z} from "zod"
@@ -18,6 +19,18 @@ interface FrameProps {
   onError(event: {message: string}): void
 }
 const {HtmlFrame} = paseoUi as typeof paseoUi & {HtmlFrame?: ComponentType<FrameProps & RefAttributes<FrameHandle>>}
+
+// openExternalUrl applies Paseo's link policy; older SDKs lack it.
+const {openExternalUrl} = paseoClient as typeof paseoClient & {openExternalUrl?: (url: string) => Promise<void>}
+const externalUrl = z.string().max(4096).refine(value => {
+  try {return ["http:", "https:", "mailto:"].includes(new URL(value).protocol)} catch {return false}
+}, "Only web and mailto links open from the editor")
+
+/** Paseo wraps handler errors as "Request failed: … requestType=… code=…". Show the reason only. */
+function reason(cause: unknown): string {
+  const message = cause instanceof Error ? cause.message : String(cause)
+  return message.replace(/^Request failed:\s*/, "").replace(/\s*requestType=\S+(\s+code=\S+)?\s*$/, "")
+}
 
 const frameRequest = z.object({
   type: z.literal("request"), id: z.number().int().positive(),
@@ -82,6 +95,12 @@ function EditorFrame({hostId, workspaceId, path, theme, compact, tab}: FrameCont
         frame.current?.postMessage({id, result: agents})
         return
       }
+      if (method === "openUrl") {
+        const {url} = z.object({url: externalUrl}).parse(args)
+        await (openExternalUrl ? openExternalUrl(url) : Linking.openURL(url))
+        frame.current?.postMessage({id, result: null})
+        return
+      }
       if (method === "openAgent") {
         const {agentId} = z.object({agentId: z.string().min(1)}).parse(args)
         requireAgent(agentId)
@@ -109,7 +128,7 @@ function EditorFrame({hostId, workspaceId, path, theme, compact, tab}: FrameCont
         : await query({workspaceId, operation: editorOperation.parse({method, args})})
       frame.current?.postMessage({id, result})
     } catch (cause) {
-      frame.current?.postMessage({id, error: cause instanceof Error ? cause.message : String(cause)})
+      frame.current?.postMessage({id, error: reason(cause)})
     }
   }
   return <View style={{flex: 1, backgroundColor: colors.surface0}}>
