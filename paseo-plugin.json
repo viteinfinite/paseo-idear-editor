@@ -1,0 +1,6 @@
+{
+  "id": "idear-editor",
+  "name": "Idear Editor",
+  "description": "Edit Markdown together and work with Idear file databases in this workspace.",
+  "requirements": { "paseo": ">=0.19.2" }
+}

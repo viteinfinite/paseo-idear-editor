@@ -1,0 +1,15 @@
+{
+  "name": "idear-paseo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:e2e": "npm run build && node --test e2e/*.e2e.test.mjs"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1",
+    "yjs": "^13.6.27"
+  }
+}
