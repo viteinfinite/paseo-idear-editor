@@ -343,3 +343,24 @@ pre.rich-code:hover, pre.rich-code:focus { background: var(--code-bg); }
 .paseo-link-bubble button[hidden] { display: none; }
 .rich-block a[data-md-href] { cursor: text; }
 .rich-block a[data-md-href]:hover { text-decoration-thickness: 2px; }
+
+/* Find and replace sits between the header and the document, so it never covers a match. */
+.paseo-find { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.paseo-find[hidden], .paseo-find-row[hidden] { display: none; }
+.paseo-find-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.paseo-find :is(input:not([type="checkbox"]), button) {
+  min-height: 32px; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--paseo-radius-md);
+  background: var(--control); color: var(--ink); font-size: var(--paseo-text-base);
+}
+.paseo-find input:not([type="checkbox"]) { flex: 1 1 0; width: 0; min-width: 60px; max-width: 420px; }
+.paseo-find button { flex: none; cursor: pointer; }
+.paseo-find button:hover:enabled { background: var(--hover); }
+.paseo-find button:disabled { color: var(--secondary); opacity: .6; cursor: default; }
+.paseo-find output { flex: none; min-width: 52px; text-align: center; }
+.paseo-find output.error { color: var(--danger); }
+.paseo-find-options { gap: 12px; font-size: var(--paseo-text-sm); color: var(--secondary); }
+.paseo-find-options label { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.paseo-find .paseo-find-options button { min-height: 24px; padding: 2px 6px; border-color: transparent; background: transparent; font-size: var(--paseo-text-sm); }
+:root[data-paseo-compact] .paseo-find input:not([type="checkbox"]) { font-size: 16px; } /* iOS zooms smaller fields */
+.ProseMirror-search-match { background: color-mix(in srgb, var(--paseo-warning, #e7c75c) 28%, transparent); box-shadow: none; }
+.ProseMirror-active-search-match { background: color-mix(in srgb, var(--paseo-warning, #db8727) 55%, transparent); box-shadow: 0 0 0 2px var(--paseo-warning, #db8727); }

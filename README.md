@@ -15,7 +15,7 @@ The editor follows the active Paseo theme and compact layout. You can change **S
 
 Open a workspace and choose **Open Idear Editor** in Command Center. To open a specific Markdown file, choose **Open with → Idear Editor** in its file tab. Select a passage in the Markdown editor to open **Discuss selected text**. Type your message in the floating box and use `@` there to choose an agent session in this workspace or a colleague who has joined mentions. Tab or Enter accepts a suggestion. A line under the message says who will see it: mentioning an agent sends only to that agent; otherwise the message is posted to workspace discussions. Enter sends once someone is mentioned; to post without a mention, click **Post to workspace**. Escape dismisses the draft. The quote, file path and source location accompany the message.
 
-Use the Markdown toolbar to change the block type, format selected words, edit links, or insert a table. **Block actions** moves or deletes the current block. Undo and Redo follow your own edits in the shared document.
+Use the Markdown toolbar to change the block type, format selected words, edit links, or insert a table. Press ⌘F to find in the document, or ⌥⌘F to find and replace (Ctrl+F and Ctrl+Alt+F elsewhere); both are also under **More actions** → **Find and replace**. Enter or ⌘G moves to the next match, with Shift for the previous one. **Block actions** moves or deletes the current block. Undo and Redo follow your own edits in the shared document.
 
 Edits save automatically to the workspace Markdown file on the Paseo daemon. **Save document** (⌘S on macOS, Ctrl+S elsewhere) writes pending edits immediately. **Synced** means the daemon has acknowledged them. Saving in Paseo does not create a named checkpoint or push to Git.
 

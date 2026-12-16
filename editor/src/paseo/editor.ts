@@ -7,6 +7,7 @@ import {PaseoDocument, type PaseoRpc} from "./document.js"
 import {agentIdFromHref, linkedWorkspaceFile, relativeFileHref} from "./tags.js"
 import {mountPaseoSelectionComposer} from "./selection-composer.js"
 import {mountDiscussions} from "./discussions.js"
+import {mountFindBar} from "./find-bar.js"
 import {mountDocumentToolbar} from "./toolbar.js"
 import {mountLinkBubble} from "./link-bubble.js"
 import {mountOverflowMenu} from "./menu.js"
@@ -117,6 +118,7 @@ export function mountPaseoEditor(host: HTMLElement, rpc: PaseoRpc, initialPath?:
   const toolbarRoot = host.querySelector<HTMLElement>(".paseo-toolbar")!
   let composer: ReturnType<typeof mountPaseoSelectionComposer> | undefined
   let linkBubble: ReturnType<typeof mountLinkBubble> | undefined
+  let findBar: ReturnType<typeof mountFindBar> | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   const database = mountStandaloneDatabase({
     host: content, storage: preferences(), api: target => databaseApi(rpc, target.directoryPath),
@@ -151,6 +153,7 @@ export function mountPaseoEditor(host: HTMLElement, rpc: PaseoRpc, initialPath?:
     await current.sync(() => !surface?.view.composing && !toolbar?.composing, source => {
       if (current !== room) return
       surface?.replaceSource(source, "peer")
+      findBar?.refresh()
       toolbar?.updateSource()
       composer?.refresh()
     })
@@ -188,6 +191,8 @@ export function mountPaseoEditor(host: HTMLElement, rpc: PaseoRpc, initialPath?:
     toolbar = undefined
     linkBubble?.destroy()
     linkBubble = undefined
+    findBar?.destroy()
+    findBar = undefined
     content.classList.remove("document-scroll")
     composer?.destroy()
     reportAgentError("")
@@ -209,13 +214,14 @@ export function mountPaseoEditor(host: HTMLElement, rpc: PaseoRpc, initialPath?:
       composer?.refresh()
       toolbar?.updateSource()
       toolbar?.refresh()
+      findBar?.refresh()
       showStatus("Saving…", "saving")
       schedule(80)
     }
     content.classList.add("document-scroll")
     surface = new MarkdownSurface(content, {
       source: next.source, plugins: [fileDatabaseViewPlugin], onChange: edited,
-      onSelectionChange: () => {toolbar?.refresh(); linkBubble?.refresh()},
+      onSelectionChange: () => {toolbar?.refresh(); linkBubble?.refresh(); findBar?.refresh()},
       pluginNodeView: (node, view, getPos) => new DatabaseNodeView(node, view, getPos, {
         document: {repositoryId, relativePath: path}, api: target => databaseApi(rpc, target.directoryPath),
         chooseDatabase: (_repositoryId, initialDirectory) => chooseDatabaseFolder({repositoryId, initialDirectory,
@@ -242,6 +248,7 @@ export function mountPaseoEditor(host: HTMLElement, rpc: PaseoRpc, initialPath?:
       }
       toolbar?.updateSource()
       toolbar?.refresh()
+      findBar?.refresh()
       composer?.refresh()
       if (!sourceError) showStatus("Saving…", "saving")
       schedule(0)
@@ -267,6 +274,15 @@ export function mountPaseoEditor(host: HTMLElement, rpc: PaseoRpc, initialPath?:
       openLabel: href => linkAction(href)?.label ?? null,
       open: href => linkAction(href)?.run(),
       edit: () => toolbar?.editLink(),
+    })
+    findBar = mountFindBar(surface, {
+      before: content, menu: documentMenu,
+      canFind: () => !sourceError && !navigating,
+      replace(run) {
+        next.closeUndoStep()
+        run()
+        next.closeUndoStep()
+      },
     })
     const editorElement = surface.view.dom
     editorElement.addEventListener("keydown", event => {
@@ -295,7 +311,8 @@ export function mountPaseoEditor(host: HTMLElement, rpc: PaseoRpc, initialPath?:
       }
     },
       message => {agentNotice.hidden = false; agentNotice.textContent = message},
-      () => !disposed && !navigating && room === next)
+      () => !disposed && !navigating && room === next,
+      (from, to) => !findBar?.selected(from, to))
     showStatus("Synced", "synced")
   }
   function saveNow() {
@@ -322,6 +339,7 @@ export function mountPaseoEditor(host: HTMLElement, rpc: PaseoRpc, initialPath?:
     newDatabase.disabled = true
     content.inert = true
     toolbar?.setInert(true)
+    findBar?.setInert(true)
     let release: (() => void) | undefined
     try {
       release = await prepareDatabaseTransfer(repositoryId)
@@ -347,6 +365,7 @@ export function mountPaseoEditor(host: HTMLElement, rpc: PaseoRpc, initialPath?:
       navigating = false
       content.inert = Boolean(sourceError)
       toolbar?.setInert(false)
+      findBar?.setInert(false)
       picker.disabled = false
       refresh.disabled = false
       newDatabase.disabled = false
@@ -372,6 +391,7 @@ export function mountPaseoEditor(host: HTMLElement, rpc: PaseoRpc, initialPath?:
     navigating = true
     content.inert = true
     toolbar?.setInert(true)
+    findBar?.setInert(true)
     reopen.disabled = true
     try {
       const next = await PaseoDocument.open(rpc, current.path)
@@ -387,6 +407,7 @@ export function mountPaseoEditor(host: HTMLElement, rpc: PaseoRpc, initialPath?:
       navigating = false
       content.inert = Boolean(sourceError)
       toolbar?.setInert(false)
+      findBar?.setInert(false)
       reopen.disabled = false
       schedule(1000)
     }
@@ -432,6 +453,7 @@ export function mountPaseoEditor(host: HTMLElement, rpc: PaseoRpc, initialPath?:
     navigating = true
     content.inert = true
     toolbar?.setInert(true)
+    findBar?.setInert(true)
     reportAgentError("")
     let release: (() => void) | undefined
     try {
@@ -447,6 +469,7 @@ export function mountPaseoEditor(host: HTMLElement, rpc: PaseoRpc, initialPath?:
       navigating = false
       content.inert = Boolean(sourceError)
       toolbar?.setInert(false)
+      findBar?.setInert(false)
       schedule(1000)
     }
   }

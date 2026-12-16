@@ -88,6 +88,8 @@ export class PaseoDocument {
   }
   get canUndo(): boolean {return this.history.canUndo()}
   get canRedo(): boolean {return this.history.canRedo()}
+  /** Edits close together share an undo step; this keeps the next one separate. */
+  closeUndoStep(): void {this.history.stopCapturing()}
   undo(): boolean {return this.history.undo() !== null}
   redo(): boolean {return this.history.redo() !== null}
   sync(canReceive: () => boolean, received: (source: string) => void): Promise<void> {

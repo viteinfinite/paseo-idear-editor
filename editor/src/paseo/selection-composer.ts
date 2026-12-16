@@ -18,7 +18,8 @@ function requestUuid(): string {
 }
 
 export function mountPaseoSelectionComposer(surface: MarkdownSurface, path: string, rpc: PaseoRpc,
-  prepare: () => Promise<() => void>, delivered: (message: string) => void, available: () => boolean) {
+  prepare: () => Promise<() => void>, delivered: (message: string) => void, available: () => boolean,
+  discussable: (from: number, to: number) => boolean = () => true) {
   const menu = document.createElement("section")
   menu.className = "selection-context paseo-selection"
   menu.setAttribute("role", "dialog")
@@ -58,7 +59,7 @@ export function mountPaseoSelectionComposer(surface: MarkdownSurface, path: stri
       const {view, revision} = surface
       const from = view.posAtDOM(range.startContainer, range.startOffset)
       const to = view.posAtDOM(range.endContainer, range.endOffset)
-      if (from >= to) return null
+      if (from >= to || !discussable(from, to)) return null
       const text = view.state.doc.textBetween(from, to, "\n")
       const doc = {identity: path, relativePath: path, ...surface.selectionSourceContext(from, to)}
       return {text, from, to, range: range.cloneRange(), document: doc,
