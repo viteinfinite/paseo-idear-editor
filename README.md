@@ -1,16 +1,15 @@
 # Idear Editor for Paseo
 
-Install on the machine that runs the Paseo daemon. From the root of this Idear checkout, with Node.js 22.16 or later and Paseo 0.19.2 or later:
+Install on the machine that runs the Paseo daemon. From the root of this repository, with Node.js 22.16 or later and Paseo 0.19.2 or later:
 
 ```sh
-npm ci --prefix experiments/markdown-editor
-npm ci --prefix extensions/paseo
-npm --prefix extensions/paseo run build
-paseo plugin install "$PWD/extensions/paseo"
+npm ci
+npm run build
+paseo plugin install "$PWD"
 paseo plugin ls
 ```
 
-Enable plugins under **Settings → Plugins** on the selected daemon. Keep the checkout there. After updating, rebuild the editor bundle and run `paseo plugin reload idear-editor`.
+Enable plugins under **Settings → Plugins** on the selected daemon. Keep the checkout there. After updating, run `npm ci` and `npm run build`, then `paseo plugin reload idear-editor`.
 
 The editor follows the active Paseo theme and compact layout. You can change **Settings → Appearance** while editing. The open document, selection, and draft stay in the same panel. The panel uses the [Paseo plugin theme and layout contract](https://github.com/getpaseo/paseo/blob/f347759cbe473ce56441082bd3c1b077b57cde1d/public-docs/plugins/reference.md#theme-and-layout).
 
@@ -32,4 +31,6 @@ The editor bundle and stylesheet load locally. Workspace operations use Paseo’
 
 Open documents, **Refresh**, **New database**, **View source** and **Save now** from the **More actions** (⋯) menu. Use **New database** to create a marked folder, then add a record. Database changes from another client appear on refresh. If a Markdown file changes outside the shared editor, **Recover draft** lets you copy your version while reopening the saved file.
 
-Run the daemon-side tests with `npm --prefix extensions/paseo test`. With the editor’s Playwright Chromium installed, `npm --prefix extensions/paseo run test:e2e` exercises two sandboxed panels against a temporary workspace.
+The Markdown editor lives in `editor/`. It was copied from the `experiments/markdown-editor` folder of the Idear repository (commit `57634f4`) and is maintained here separately.
+
+Run the daemon-side and editor tests with `npm test`. After `npx playwright install chromium`, `npm run test:e2e` exercises two sandboxed panels against a temporary workspace.

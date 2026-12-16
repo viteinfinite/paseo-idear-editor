@@ -1,0 +1,13 @@
+.paseo-discussions {
+  max-height: 45vh; overflow-y: auto; padding: .8rem 1rem;
+  background: var(--panel); border-bottom: 1px solid var(--line); font: var(--paseo-text-base)/var(--paseo-leading) var(--paseo-font-ui);
+}
+.paseo-discussions h2 { margin: 0; font-size: var(--paseo-text-base); font-weight: 600; }
+.paseo-discussions p { margin: .4rem 0; }
+.paseo-discussions .join-discussions, .paseo-discussions label { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.paseo-discussions input, .paseo-discussions button { padding: .35rem; }
+.paseo-discussions article { margin-top: .6rem; padding: .6rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.paseo-discussions blockquote { margin: .35rem 0; padding-left: .65rem; border-left: 2px solid var(--action); }
+.paseo-discussions small { color: var(--secondary); }
+.paseo-discussions article p, .paseo-discussions blockquote { white-space: pre-wrap; }
+.discussion-list { margin-top: .65rem; }

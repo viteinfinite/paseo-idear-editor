@@ -1,0 +1,345 @@
+/* Keep Idear's editing geometry and behavior. The frame gets its palette
+   from the Paseo panel, including for popovers mounted under document.body. */
+@import "../browser.css" layer(idear);
+
+:root {
+  color-scheme: light;
+  --canvas: var(--paseo-background, Canvas);
+  --panel: var(--paseo-surface, ButtonFace);
+  --ink: var(--paseo-foreground, CanvasText);
+  --secondary: var(--paseo-muted, GrayText);
+  --line: var(--paseo-border, color-mix(in srgb, CanvasText 18%, Canvas));
+  --control: var(--paseo-control, var(--panel));
+  --action: var(--paseo-accent, Highlight);
+  --on-action: var(--paseo-accent-foreground, HighlightText);
+  --danger: var(--paseo-danger, var(--ink));
+  --selected: color-mix(in srgb, var(--action) 16%, var(--canvas));
+  --hover: color-mix(in srgb, var(--ink) 7%, var(--panel));
+  --inset: 24px;
+  /* Paseo's app theme scale (fontSize, fontFamily, borderRadius) and its chat
+     Markdown styles. PluginTheme only shares colors, so these mirror Paseo 0.19. */
+  --paseo-font-ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --paseo-font-mono: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --paseo-text-sm: 12px;
+  --paseo-text-base: 14px;
+  --paseo-text-code: 12px;
+  --paseo-text-content: calc(15px * var(--editor-font-scale, 1));
+  --paseo-leading: 1.4;
+  --paseo-radius-sm: 4px;
+  --paseo-radius-md: 6px;
+  --paseo-radius-lg: 8px;
+  --paseo-radius-xl: 12px;
+  --paseo-content-width: 820px;
+  background: var(--canvas);
+  color: var(--ink);
+  font: var(--paseo-text-base)/var(--paseo-leading) var(--paseo-font-ui);
+  accent-color: var(--action);
+}
+:root[data-paseo-dark] { color-scheme: dark; }
+:root[data-paseo-compact] { --inset: 16px; }
+@media (max-width: 700px) { :root { --inset: 16px; } }
+body { background: var(--canvas); color: var(--ink); }
+
+.paseo-editor {
+  display: flex; flex-direction: column; position: relative; min-width: 0;
+  height: 100vh; height: 100dvh; background: var(--canvas);
+}
+/* One row: formatting scrolls on the left, sync, discussions and the menu stay pinned right. */
+.paseo-editor > header {
+  position: relative; z-index: 9; display: flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 0 8px; background: var(--panel); border-bottom: 1px solid var(--line);
+  font-size: var(--paseo-text-base);
+}
+.paseo-toolbar { position: relative; flex: 1 1 auto; min-width: 0; }
+.paseo-toolbar:empty { display: none; }
+.paseo-title {
+  flex: 1 1 auto; min-width: 0; padding-inline: 4px; color: var(--secondary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.paseo-title:empty { display: none; }
+.paseo-header-actions { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: 2px; margin-left: auto; }
+.paseo-header-actions > * { flex-shrink: 0; }
+/* Marks where the scrollable formatting controls end. */
+.paseo-toolbar:not(:empty) ~ .paseo-header-actions { padding-left: 6px; border-left: 1px solid var(--line); }
+.paseo-icon-button {
+  position: relative; display: grid; place-items: center; width: 32px; min-width: 32px; height: 32px; padding: 0;
+  color: var(--ink); cursor: pointer;
+}
+.paseo-icon-button .toolbar-icon, .paseo-menu .toolbar-icon { width: 16px; height: 16px; }
+.paseo-badge {
+  position: absolute; top: 2px; right: 1px; min-width: 14px; height: 14px; padding: 0 3px;
+  border-radius: 7px; background: var(--action); color: var(--on-action);
+  font: 600 10px/14px var(--paseo-font-ui); text-align: center; pointer-events: none;
+}
+.paseo-badge[hidden] { display: none; }
+.paseo-sync { display: flex; flex-shrink: 1; align-items: center; gap: 6px; min-width: 0; padding-inline: 6px; cursor: default; }
+.paseo-sync[hidden] { display: none; }
+.paseo-sync-dot { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--secondary); }
+.paseo-sync[data-state="notice"] .paseo-sync-dot { display: none; }
+.paseo-sync[data-state="synced"] .paseo-sync-dot { background: var(--paseo-success, var(--secondary)); }
+.paseo-sync[data-state="saving"] .paseo-sync-dot { background: var(--paseo-warning, var(--secondary)); animation: paseo-pulse 1.2s ease-in-out infinite; }
+.paseo-sync[data-state="error"] .paseo-sync-dot { background: var(--danger); }
+.paseo-editor .paseo-sync output {
+  min-width: 0; max-width: min(24rem, 30vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal;
+}
+.paseo-sync[data-state="error"] output { color: var(--danger); }
+.paseo-sync:is([data-state="synced"], [data-state="saving"]) output {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+@keyframes paseo-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .paseo-sync-dot { animation: none !important; } }
+.paseo-menu {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; display: flex; flex-direction: column; gap: 2px;
+  width: min(18rem, calc(100vw - 16px)); padding: 6px; border: 1px solid var(--line); border-radius: var(--paseo-radius-lg);
+  background: var(--panel); color: var(--ink); box-shadow: 0 8px 24px color-mix(in srgb, CanvasText 18%, transparent);
+}
+.paseo-menu[hidden] { display: none; }
+.paseo-menu-document { display: contents; }
+.paseo-editor .paseo-menu select { width: 100%; margin-bottom: 4px; }
+.paseo-editor .paseo-menu button {
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: start; cursor: pointer;
+}
+.paseo-menu button:disabled { color: var(--secondary); opacity: .6; cursor: default; }
+.paseo-menu button[aria-pressed="true"]::after { content: "✓"; margin-left: auto; color: var(--secondary); }
+.paseo-header-actions :is(button, select),
+.paseo-create :is(button, input), .paseo-recovery button,
+.paseo-discussions :is(button, input), .source-heading-actions button,
+.link-popover :is(button, input), .file-database-controls :is(button, select) {
+  min-height: 32px; padding: 4px 8px; border: 1px solid var(--line);
+  border-radius: var(--paseo-radius-md); background: var(--control); color: var(--ink); font: inherit;
+}
+.paseo-header-actions button { border-color: transparent; background: transparent; }
+.paseo-header-actions .recover { border-color: var(--danger); color: var(--danger); white-space: nowrap; }
+.paseo-editor output, .paseo-index-warning { font-size: var(--paseo-text-sm); color: var(--secondary); overflow-wrap: anywhere; }
+.paseo-agent-notice, .paseo-index-warning { padding: 5px 12px; }
+.paseo-index-warning pre { max-height: 8rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.paseo-create:not([hidden]), .paseo-recovery:not([hidden]) {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  padding: 8px 12px; border-bottom: 1px solid var(--line);
+}
+.paseo-create label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.paseo-create output[role="alert"] { color: var(--danger); }
+.paseo-recovery label { flex: 1 1 14rem; }
+.paseo-recovery textarea { display: block; width: 100%; }
+
+.paseo-toolbar .format-toolbar {
+  min-height: 44px; padding: 0; background: transparent; border: 0; box-shadow: none;
+}
+.paseo-toolbar .format-controls > button { width: 32px; min-width: 32px; height: 32px; border-radius: var(--paseo-radius-md); }
+.paseo-toolbar .format-controls .toolbar-icon { width: 16px; height: 16px; }
+.paseo-toolbar .block-type-field { width: 132px; height: 32px; }
+.paseo-toolbar .block-type-field select { font-size: var(--paseo-text-sm); }
+.paseo-toolbar .toolbar-divider { flex: 0 0 1px; height: 18px; margin: 0 4px; }
+.format-controls { gap: 2px; scrollbar-width: thin; }
+.toolbar-divider { background: var(--line); }
+.block-type-field { background: var(--control); border-color: var(--line); }
+.block-type-field select, .document-toolbar-actions button { color: var(--ink); }
+option, optgroup { background: var(--control); color: var(--ink); }
+:where(.paseo-header-actions, .paseo-menu, .format-controls, .document-toolbar-actions, .block-actions-menu) button:hover:enabled,
+.block-type-field:hover, .block-drag-handle:hover {
+  background: var(--hover); border-color: var(--line); color: var(--ink);
+}
+.format-controls button.active, .block-drag-handle[aria-pressed="true"], .paseo-header-actions > button[aria-expanded="true"] {
+  background: var(--selected); color: var(--ink); border-color: var(--line); box-shadow: none;
+}
+.format-toolbar button:disabled { color: var(--secondary); opacity: .48; }
+:is(button, select, input, textarea, [tabindex]):focus-visible,
+.block-type-field:focus-within { outline: 2px solid var(--action); outline-offset: -2px; }
+.paseo-toolbar :is(.block-actions-menu, .link-popover) { top: 100%; }
+.link-popover { left: min(250px, max(0px, calc(100% - 330px))); max-width: 100%; }
+.link-popover, .block-actions-menu, .paseo-source, .block-drag-ghost {
+  background: var(--panel); border-color: var(--line); color: var(--ink);
+}
+.link-popover label, .block-actions-menu > span { color: var(--secondary); }
+.block-actions-menu > [data-block-action="delete"]:enabled { color: var(--danger); }
+.paseo-source {
+  top: auto; height: min(70%, 36rem); width: min(32rem, 100%); z-index: 10;
+  padding: var(--inset); border-top: 1px solid var(--line);
+}
+.paseo-source h2, .file-database-view h1 { font: 600 20px/1.3 var(--paseo-font-ui); }
+.paseo-source .source-heading-actions button { display: inline-block; }
+.paseo-source textarea {
+  width: 100%; height: calc(100% - 3.5rem); margin-top: 12px; padding: 12px; resize: none;
+  background: var(--canvas); border: 1px solid var(--line); border-radius: var(--paseo-radius-lg);
+  color: var(--ink); font: var(--paseo-text-code)/1.5 var(--paseo-font-mono);
+}
+
+.paseo-content { min-height: 0; overflow: auto; flex: 1; background: var(--canvas); }
+.paseo-content > .wysiwyg-editor {
+  width: min(var(--paseo-content-width), 100%); min-height: 100%; margin: auto;
+  padding: var(--inset) max(32px, var(--inset)) 100px;
+  --code-bg: var(--panel); --code-border: var(--line); --code-fg: var(--ink);
+  --code-gutter-fg: var(--secondary); --code-gutter-rule: var(--line); --code-info-fg: var(--secondary);
+  --code-action-hover: var(--hover); --code-focus: var(--action);
+  --code-copied-fg: var(--paseo-success, var(--ink)); --code-failed-fg: var(--danger);
+}
+.wysiwyg-editor, .rich-block { caret-color: var(--ink); }
+.rich-block:hover, .rich-block:focus { background: var(--panel); box-shadow: none; }
+pre.rich-code:hover, pre.rich-code:focus { background: var(--code-bg); }
+.rich-block:empty::before, .block-drag-handle, .rich-task[data-task="checked"] > div { color: var(--secondary); }
+.rich-block a { color: var(--ink); text-decoration-color: var(--action); }
+.rich-block ::selection { background: var(--selected); }
+.rich-block code, .tableWrapper :is(td, th) code, .source-atom, .frontmatter-presence, .frontmatter-add-property {
+  color: var(--ink); background: var(--panel); border-color: var(--line);
+}
+.rich-code > code { color: inherit; background: none; }
+.tableWrapper :is(th, td), .thematic-break hr, .frontmatter-fallback { border-color: var(--line); }
+.tableWrapper th, .frontmatter-grid th { color: var(--secondary); background: var(--panel); }
+.frontmatter-raw { color: var(--ink); }
+.task-checkbox-target input { accent-color: var(--action); }
+.table-handles {
+  --th-accent: var(--action); --th-accent-soft: var(--selected); --th-text: var(--ink);
+  --th-dark: var(--action); --th-dark-text: var(--on-action); --th-muted: var(--secondary);
+  --th-hover: var(--hover); --th-danger: var(--danger); --th-menu: var(--panel); --th-border: var(--line);
+}
+
+.paseo-selection.selection-context, .database-group-popover {
+  background: var(--panel); color: var(--ink); border-color: var(--line); border-radius: var(--paseo-radius-xl);
+}
+.paseo-selection { overflow-y: auto; }
+.paseo-selection .selection-context-compose, .paseo-selection .selection-context-suggestions {
+  border-color: var(--line); background: var(--control); border-radius: var(--paseo-radius-md);
+}
+.paseo-selection .selection-context-compose:focus-within { border-color: var(--action); box-shadow: none; }
+.paseo-selection .selection-context-suggestions { max-height: min(30vh, 12rem); overflow-y: auto; }
+.paseo-selection .selection-context-suggestions [role="option"] { background: transparent; overflow-wrap: anywhere; }
+.paseo-selection .selection-context-suggestions [aria-selected="true"],
+.paseo-selection button[data-action="close"]:hover { background: var(--hover); }
+.paseo-selection [role="group"] strong { display: block; padding: 3px 8px; }
+.paseo-selection textarea { color: var(--ink); }
+.paseo-selection textarea::placeholder,
+.paseo-selection :is(.selection-context-icon, .selection-context-status, .selection-context-suggestions p) { color: var(--secondary); }
+.paseo-selection button[data-action="send"] {
+  width: auto; height: auto; margin-left: auto; padding: 5px 10px; font-size: var(--paseo-text-base);
+  border-radius: var(--paseo-radius-md); background: var(--action); color: var(--on-action);
+}
+.selection-context-highlights span { background: color-mix(in srgb, var(--action) 22%, transparent); }
+.source-heading-actions .source-save-document, .link-popover .link-apply,
+.paseo-create .create, .file-database-controls [aria-pressed=true] {
+  background: var(--action); border-color: var(--action); color: var(--on-action);
+}
+
+.file-database-standalone { position: relative; inset: auto; min-height: 100%; }
+.file-database-view { padding: var(--inset); background: var(--canvas); color: var(--ink); }
+.file-database-controls { flex-wrap: wrap; }
+.file-database-view :is(button, select), .database-embedded > button,
+.database-group-popover :is(input, select, button), .file-database-list .database-grid :is(input, select) {
+  background: var(--control); color: var(--ink); border-color: var(--line);
+}
+.database-grid, .file-database-card, .database-embedded { background: var(--panel); border-color: var(--line); }
+.database-grid :is(th, td), .database-group-field, .database-group-add { border-color: var(--line); }
+.database-grid th, .file-database-card-property, .database-status-pill, .database-group-pill {
+  background: var(--control); color: var(--ink);
+}
+.file-database-view :is(header p, .file-database-notice, .file-database-column-count, .file-database-add-record, dt),
+.database-grid td[aria-readonly=true], .database-group-section-label, .database-group-confirmation p { color: var(--secondary); }
+.file-database-record-title svg { stroke: var(--secondary); }
+.file-database-card dd, .database-group-confirmation { color: var(--ink); }
+.file-database-view .file-database-record-title, .file-database-view .file-database-add-record,
+.file-database-view .database-grid-open { background: transparent; }
+.database-grid td[aria-selected=true], .database-column-drop-target { background: var(--selected); outline-color: var(--action); }
+.database-grid :is(td:focus, input, select) { outline-color: var(--action); }
+.database-group-row:hover, .file-database-view .file-database-add-record:hover:enabled { background: var(--hover); }
+.file-database-picker { padding: 12px; background: var(--panel); color: var(--ink); }
+.file-database-picker button {
+  margin: 2px; padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--paseo-radius-md);
+  background: var(--control); color: var(--ink);
+}
+.file-database-picker [role=alert] { color: var(--danger); }
+.file-database-notice[role=alert], .database-grid-current, .file-database-view .database-grid-retry {
+  color: var(--danger); background: var(--panel); border-color: var(--danger);
+}
+/* Compact panels keep one row; the block type shows only its icon and a
+   truncated error repeats in full below the row. */
+.paseo-status-detail { display: none; }
+@media (max-width: 700px) {
+  .paseo-editor > header { gap: 4px; padding-inline: 4px; }
+  .paseo-status-detail:not([hidden]) { display: block; }
+}
+:root[data-paseo-compact] .paseo-status-detail:not([hidden]) { display: block; }
+.paseo-status-detail {
+  margin: 0; padding: 5px 12px; border-bottom: 1px solid var(--line);
+  color: var(--danger); font-size: var(--paseo-text-sm); overflow-wrap: anywhere;
+}
+:root[data-paseo-compact] .paseo-toolbar .block-type-field { width: 44px; }
+:root[data-paseo-compact] .paseo-toolbar .block-type-field select { padding: 0; color: transparent; }
+:root[data-paseo-compact] .paseo-toolbar .block-type-field > .toolbar-icon:first-child { left: 13px; }
+:root[data-paseo-compact] .paseo-toolbar .block-type-field > .toolbar-icon:last-child { display: none; }
+@media (max-width: 700px) {
+  .paseo-toolbar .block-type-field { width: 44px; }
+  .paseo-toolbar .block-type-field select { padding: 0; color: transparent; }
+  .paseo-toolbar .block-type-field > .toolbar-icon:first-child { left: 13px; }
+  .paseo-toolbar .block-type-field > .toolbar-icon:last-child { display: none; }
+}
+@media (max-width: 700px) {
+  .paseo-toolbar .link-popover { position: absolute; inset: 100% auto auto 0; width: min(330px, 100%); }
+  .file-database-controls { max-width: 100%; }
+}
+
+/* Document typography follows Paseo's chat Markdown: 15px body at 1.4,
+   bold UI-font headings at 1.6/1.4/1.2/1.1x, 12px mono code on surface2. */
+.paseo-content > .wysiwyg-editor {
+  font-family: var(--paseo-font-ui);
+  --code-bg: var(--control); --code-border: var(--line);
+  --code-font: calc(var(--paseo-text-code) * var(--editor-font-scale, 1)) var(--paseo-font-mono);
+  --code-line: calc(18px * var(--editor-font-scale, 1));
+}
+.paseo-content :is(p.rich-block, .rich-list) {
+  min-height: calc(var(--paseo-text-content) * var(--paseo-leading) + 6px);
+  font-size: var(--paseo-text-content); line-height: var(--paseo-leading);
+}
+.paseo-content :is(h1, h2, h3, h4, h5, h6).rich-block {
+  font-family: var(--paseo-font-ui); font-weight: 700; line-height: 1.3; letter-spacing: normal;
+}
+.paseo-content h1.rich-block { margin-top: 4px; margin-bottom: 8px; font-size: calc(var(--paseo-text-content) * 1.6); }
+.paseo-content h2.rich-block { margin-top: 20px; margin-bottom: 6px; font-size: calc(var(--paseo-text-content) * 1.4); }
+.paseo-content h3.rich-block { margin-top: 16px; margin-bottom: 4px; font-size: calc(var(--paseo-text-content) * 1.2); }
+.paseo-content h4.rich-block { margin-top: 14px; margin-bottom: 4px; font-size: calc(var(--paseo-text-content) * 1.1); }
+.paseo-content :is(h5, h6).rich-block { margin-top: 12px; margin-bottom: 4px; font-size: var(--paseo-text-content); }
+.paseo-content h6.rich-block { color: var(--secondary); }
+.paseo-content .rich-block :not(pre) > code {
+  padding: 1px 4px; border-radius: var(--paseo-radius-sm); background: var(--control);
+  font: .8em var(--paseo-font-mono); /* Paseo: code 12px in 15px text */
+}
+.paseo-content pre.rich-code { border-radius: var(--paseo-radius-lg); }
+.paseo-content pre.rich-code .code-info { font: 500 var(--paseo-text-sm)/16px var(--paseo-font-ui); }
+.paseo-content .rich-quote {
+  margin-block: 4px; padding: 12px; border-left: 3px solid var(--control);
+  background: var(--panel); color: color-mix(in srgb, var(--ink) 80%, transparent);
+}
+.paseo-content .tableWrapper table { font-size: var(--paseo-text-content); line-height: var(--paseo-leading); }
+.paseo-content .tableWrapper th { background: var(--control); color: var(--ink); }
+.source-atom, #markdown-source { font-family: var(--paseo-font-mono); }
+
+/* Idear's standalone chrome uses Inter; inside Paseo every control uses its UI font and scale. */
+.paseo-editor :is(button, select, input, textarea), .format-toolbar, .block-actions-menu,
+.file-database-view, .database-grid, .database-embedded > button, .database-group-popover,
+.database-group-popover :is(input, button), .paseo-selection.selection-context { font-family: var(--paseo-font-ui); }
+.file-database-list .database-grid, .database-embedded > button,
+.database-group-popover .database-group-add input, .paseo-selection.selection-context { font-size: var(--paseo-text-base); }
+.block-type-field select, .database-group-popover .database-group-add button,
+.paseo-selection :is(header strong, .selection-context-suggestions :is(button, p)) { font-size: var(--paseo-text-sm); }
+.paseo-selection :is(.selection-context-status, .selection-context-shortcut) { font-size: 11px; }
+.paseo-selection .audience { margin: 8px 0 0; font-size: var(--paseo-text-sm); color: var(--secondary); }
+.block-type-field, .link-popover input, .database-embedded > button { border-radius: var(--paseo-radius-md); }
+.link-popover, .block-actions-menu, .database-group-popover { border-radius: var(--paseo-radius-lg); }
+
+/* Link destination with Open and Edit, shown on hover or when the caret is in a link. */
+.paseo-link-bubble {
+  position: fixed; z-index: 60; display: flex; align-items: center; gap: 4px;
+  max-width: min(420px, calc(100vw - 16px)); padding: 4px 4px 4px 10px;
+  border: 1px solid var(--line); border-radius: var(--paseo-radius-lg);
+  background: var(--panel); color: var(--ink); box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  font: var(--paseo-text-sm)/var(--paseo-leading) var(--paseo-font-ui);
+}
+.paseo-link-bubble[hidden] { display: none; }
+.paseo-link-href { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--secondary); }
+.paseo-link-bubble button {
+  flex: none; padding: 3px 8px; border: 1px solid transparent; border-radius: var(--paseo-radius-md);
+  background: transparent; color: var(--ink); font: inherit; cursor: pointer;
+}
+.paseo-link-bubble button:hover:enabled { background: var(--hover); border-color: var(--line); }
+.paseo-link-bubble button[data-action="open"] { color: var(--action); }
+.paseo-link-bubble button[hidden] { display: none; }
+.rich-block a[data-md-href] { cursor: text; }
+.rich-block a[data-md-href]:hover { text-decoration-thickness: 2px; }

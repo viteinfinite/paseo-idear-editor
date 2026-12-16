@@ -1,24 +1,13 @@
 // Bundle Idear into an isolated HtmlFrame. Paseo compiles the client and daemon
 // entries itself, and provides React, React Native, Zod, and the plugin SDK.
 import {mkdir, writeFile} from "node:fs/promises"
-import {createRequire} from "node:module"
-import {fileURLToPath, pathToFileURL} from "node:url"
+import {fileURLToPath} from "node:url"
 import path from "node:path"
+import {build} from "vite"
 
 const extension = fileURLToPath(new URL("../", import.meta.url))
-const editor = process.env.IDEAR_EDITOR_PATH
-  ?? path.resolve(extension, "../../experiments/markdown-editor")
-const requireEditor = createRequire(path.join(editor, "package.json"))
-const {build} = await import(pathToFileURL(requireEditor.resolve("vite")))
-const editorSource = process.env.IDEAR_EDITOR_PATH
-  ?? path.resolve(extension, "../../experiments/markdown-editor")
 const bundle = await build({
-  resolve: {
-    alias: {
-      "idear-editor-src": editorSource,
-    },
-  },
-  configFile: false, root: editor, publicDir: false,
+  configFile: false, root: extension, publicDir: false,
   build: {
     write: false, minify: true, target: "es2022",
     lib: {entry: path.join(extension, "frame/main.ts"), formats: ["iife"], name: "IdearFrame"},

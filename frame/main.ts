@@ -1,6 +1,6 @@
 import {applyAppearance} from "./appearance"
-import {mountPaseoEditor} from "idear-editor-src/src/paseo/editor"
-import type {PaseoRpc} from "idear-editor-src/src/paseo/document"
+import {mountPaseoEditor} from "../editor/src/paseo/editor"
+import type {PaseoRpc} from "../editor/src/paseo/document"
 
 let port: MessagePort | undefined
 function post(value: unknown) {

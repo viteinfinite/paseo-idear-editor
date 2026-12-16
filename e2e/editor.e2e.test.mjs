@@ -1,15 +1,12 @@
 import assert from "node:assert/strict"
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
-import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
+import { chromium, expect } from "@playwright/test"
 import { createDiscussions } from "../server/discussions.mjs"
 import { createDocumentRooms } from "../server/document-rooms.mjs"
 import { createWorkspace } from "../server/workspace.mjs"
-
-const editorRequire = createRequire(new URL("../../../experiments/markdown-editor/package.json", import.meta.url))
-const { chromium, expect } = editorRequire("@playwright/test")
 
 const lightColors = {
   surface0: "rgb(247, 248, 249)", surface1: "rgb(235, 238, 241)", surface2: "rgb(224, 228, 232)",
