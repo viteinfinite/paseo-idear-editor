@@ -2,5 +2,9 @@
   "id": "idear-editor",
   "name": "Idear Editor",
   "description": "Edit Markdown together and work with Idear file databases in this workspace.",
-  "requirements": { "paseo": ">=0.19.2" }
+  "requirements": { "paseo": ">=0.19.2" },
+  "build": [
+    ["npm", "ci", "--include=dev", "--ignore-scripts"],
+    ["npm", "run", "build"]
+  ]
 }

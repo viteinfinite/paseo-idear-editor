@@ -1,15 +1,15 @@
 # Idear Editor for Paseo
 
-Install on the machine that runs the Paseo daemon. From the root of this repository, with Node.js 22.16 or later and Paseo 0.19.2 or later:
+Install on the machine that runs the Paseo daemon, with Node.js 22.16 or later and Paseo 0.19.2 or later:
 
 ```sh
-npm ci
-npm run build
-paseo plugin install "$PWD"
+paseo plugin install git:https://github.com/viteinfinite/paseo-idear-editor.git
 paseo plugin ls
 ```
 
-Enable plugins under **Settings → Plugins** on the selected daemon. Keep the checkout there. After updating, run `npm ci` and `npm run build`, then `paseo plugin reload idear-editor`.
+Paseo installs the dependencies and builds the editor bundle. Enable plugins under **Settings → Plugins** on the selected daemon. To update, run `paseo plugin update idear-editor`.
+
+To develop the plugin, install it from a checkout instead. Paseo does not build directory installs, so run `npm ci && npm run build`, then `paseo plugin install "$PWD"`. After each change, run `npm run build` and `paseo plugin reload idear-editor`.
 
 The editor follows the active Paseo theme and compact layout. You can change **Settings → Appearance** while editing. The open document, selection, and draft stay in the same panel. The panel uses the [Paseo plugin theme and layout contract](https://github.com/getpaseo/paseo/blob/f347759cbe473ce56441082bd3c1b077b57cde1d/public-docs/plugins/reference.md#theme-and-layout).
 
